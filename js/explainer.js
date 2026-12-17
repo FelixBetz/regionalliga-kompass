@@ -1,10 +1,10 @@
-// Erklärvideo: zeigt mit den echten Teams der gewählten Saison, was der Algorithmus rechnet.
-// Alles wird auf ein Canvas gezeichnet.
+// Explainer video: shows with the real teams of the selected season what the algorithm computes.
+// Everything is drawn on one canvas.
 import { partition, stats, compassNames, convexHull } from './algo.js';
 
 const W = 1280, H = 720;
-const MAP = { x: 24, y: 24, w: 780, h: 590 };      // Kartenfläche
-const PANEL = { x: 836, y: 40, w: 410 };            // Textspalte rechts
+const MAP = { x: 24, y: 24, w: 780, h: 590 };      // map area
+const PANEL = { x: 836, y: 40, w: 410 };            // text column on the right
 const FONT = 'Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 const INK = '#17171a', MUTED = '#6e6e76', FAINT = '#b9b9b4', BG = '#f4f4f2';
 const CITIES = [
@@ -21,11 +21,11 @@ const km = v => `${Math.round(v).toLocaleString('de-DE')} km`;
 const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 /**
- * @param opts.teams      Teams mit lat/lon (wie in der Berechnung)
- * @param opts.k          Anzahl Staffeln
- * @param opts.season     Saison-Bezeichnung, z. B. "2026/27"
- * @param opts.colorsFor  (namen) => Farben je Staffel, wie in der App
- * @param opts.istAvgTrip Ø Auswärtsfahrt heute (zum Vergleich)
+ * @param opts.teams      teams with lat/lon (as used in the computation)
+ * @param opts.k          number of leagues
+ * @param opts.season     season label, e.g. "2026/27"
+ * @param opts.colorsFor  (names) => colour per league, as in the app
+ * @param opts.istAvgTrip average away trip today (for comparison)
  */
 export function openExplainer(opts) {
   const model = buildModel(opts);
@@ -97,7 +97,7 @@ export function openExplainer(opts) {
     drawPanel(ctx, sc, p, scenes.indexOf(sc), scenes.length);
     drawCaption(ctx, typeof sc.caption === 'function' ? sc.caption(p) : sc.caption, p);
     ctx.restore();
-    // Fortschritt
+    // progress
     segs.forEach((el, j) => {
       const s = scenes[j];
       el.querySelector('.xp-fill').style.width = `${clamp((t - s.start) / s.dur) * 100}%`;
@@ -131,14 +131,14 @@ export function openExplainer(opts) {
     }
   });
 
-  // Startzeit aus dem Link (#video=40); dann pausiert an dieser Stelle
+  // Start time from the link (#video=40); then paused at that point
   if (opts.startAt > 0) { t = Math.min(total, opts.startAt); setPlaying(false); } else setPlaying(true);
   raf = requestAnimationFrame(frame);
   draw();
   playBtn.focus();
 }
 
-// ---------- Daten für das Video ----------
+// ---------- Data for the video ----------
 function buildModel({ teams, k, season, colorsFor, istAvgTrip }) {
   const n = teams.length;
   const res = partition(teams, { k, trace: true });
@@ -149,7 +149,7 @@ function buildModel({ teams, k, season, colorsFor, istAvgTrip }) {
   const names = compassNames(st.groups);
   const colors = colorsFor(names);
 
-  // Projektion lon/lat → Canvas (flächentreu genug für Deutschland)
+  // Projection lon/lat -> canvas (close enough to equal-area for Germany)
   const lat0 = teams.reduce((s, t) => s + t.lat, 0) / n;
   const kx = Math.cos(lat0 * Math.PI / 180);
   const xs = teams.map(t => t.lon * kx), ys = teams.map(t => t.lat);
@@ -160,7 +160,7 @@ function buildModel({ teams, k, season, colorsFor, istAvgTrip }) {
   const proj = (lat, lon) => [ox + (lon * kx - minX) * scale, oy + (maxY - lat) * scale];
   const pts = teams.map(t => proj(t.lat, t.lon));
 
-  // Tauschschritte nachspielen: Zuordnung und Gesamtstrecke nach jedem Tausch
+  // Replay the swaps: assignment and total distance after every swap
   const pairCost = a => { let c = 0; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (a[i] === a[j]) c += D[i * n + j]; return c; };
   const rowSum = (a, i, g) => { let s = 0; for (let m = 0; m < n; m++) if (m !== i && a[m] === g) s += D[i * n + m]; return s; };
   const snaps = [Int32Array.from(run.startAssign)];
@@ -177,7 +177,7 @@ function buildModel({ teams, k, season, colorsFor, istAvgTrip }) {
     }
   }
 
-  // Beispielteam für "das Ziel": das Team nahe der Mitte
+  // Example team for "the goal": the team closest to the middle
   const cx = teams.reduce((s, t) => s + t.lat, 0) / n, cy = teams.reduce((s, t) => s + t.lon, 0) / n;
   let example = 0, bestD = Infinity;
   teams.forEach((t, i) => { const d = (t.lat - cx) ** 2 + ((t.lon - cy) * kx) ** 2; if (d < bestD) { bestD = d; example = i; } });
@@ -189,7 +189,7 @@ function buildModel({ teams, k, season, colorsFor, istAvgTrip }) {
   };
 }
 
-// ---------- Szenen ----------
+// ---------- Scenes ----------
 function buildScenes(m) {
   const { n, k, pts, colors, final, st, names, run, caps, teams, D } = m;
   const capTxt = [...new Set(caps)].sort((a, b) => b - a).join(' bzw. ');
@@ -383,7 +383,7 @@ function buildScenes(m) {
   ];
 }
 
-// ---------- Zeichnen ----------
+// ---------- Drawing ----------
 function card(ctx) {
   ctx.save();
   ctx.shadowColor = 'rgba(20,20,30,.08)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 4;
@@ -396,7 +396,7 @@ function drawMap(ctx, m) {
   card(ctx);
   ctx.save();
   roundRect(ctx, MAP.x, MAP.y, MAP.w, MAP.h, 16); ctx.clip();
-  // feines Raster als Orientierung
+  // fine grid for orientation
   ctx.strokeStyle = '#f0f0ed'; ctx.lineWidth = 1;
   for (let x = MAP.x; x < MAP.x + MAP.w; x += 40) { ctx.beginPath(); ctx.moveTo(x + 0.5, MAP.y); ctx.lineTo(x + 0.5, MAP.y + MAP.h); ctx.stroke(); }
   for (let y = MAP.y; y < MAP.y + MAP.h; y += 40) { ctx.beginPath(); ctx.moveTo(MAP.x, y + 0.5); ctx.lineTo(MAP.x + MAP.w, y + 0.5); ctx.stroke(); }

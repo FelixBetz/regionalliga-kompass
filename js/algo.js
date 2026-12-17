@@ -1,14 +1,14 @@
-// Einteilung von Teams in k gleich große Staffeln mit minimalen Reisewegen.
+// Splits teams into k leagues of equal size with minimal travel.
 //
-// Ziel: Summe der Luftlinien-Entfernungen zwischen allen Teams derselben Staffel
-// minimieren. Das entspricht genau den Reisekilometern einer Saison: Jedes Team
-// fährt einmal zu jedem Gegner (Hin- und Rückweg = 2 × Entfernung).
+// Goal: minimise the sum of great-circle distances between all teams of the same
+// league. That is exactly the travel of a season: every team visits every
+// opponent once (there and back = 2 x distance).
 //
-// Verfahren:
-// 1. Start: k-means mit Kapazitätsgrenze (Staffelgrößen unterscheiden sich max. um 1).
-// 2. Lokale Suche: Zwei Teams aus verschiedenen Staffeln tauschen, solange
-//    das die Gesamtstrecke verringert.
-// 3. Viele Durchläufe mit zufälligen Startzentren, der beste gewinnt.
+// Method:
+// 1. Start: k-means with a capacity limit (league sizes differ by at most 1).
+// 2. Local search: swap two teams of different leagues as long as that
+//    shortens the total distance.
+// 3. Many runs with random start centres; the best one wins.
 
 const R = 6371;
 const RAD = Math.PI / 180;
@@ -45,8 +45,8 @@ export function capacities(n, k) {
   return Array.from({ length: k }, (_, g) => base + (g < n % k ? 1 : 0));
 }
 
-// k-means++-Startzentren, danach einige Runden k-means mit Kapazitäten.
-// tr (optional) zeichnet Zwischenschritte für das Erklärvideo auf.
+// k-means++ start centres, then a few rounds of k-means with capacities.
+// tr (optional) records the intermediate steps for the explainer video.
 function initBalanced(teams, D, k, caps, rand, tr = null) {
   const n = teams.length;
   const centers = [];
@@ -89,10 +89,10 @@ function initBalanced(teams, D, k, caps, rand, tr = null) {
   return assign;
 }
 
-// Paarweiser Tausch bis kein Tausch mehr verbessert.
+// Pairwise swaps until no swap improves any more.
 function localSearch(W, assign, n, k, tr = null) {
   if (tr) { tr.startAssign = Int32Array.from(assign); tr.swaps = []; }
-  // S[i*k+g] = Summe der Gewichte von Team i zu allen Teams in Staffel g
+  // S[i*k+g] = sum of the weights from team i to all teams in league g
   const S = new Float64Array(n * k);
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (i !== j) S[i * k + assign[j]] += W[i * n + j];
 
@@ -130,7 +130,7 @@ function weightedCost(W, assign, n) {
  * @param teams  [{lat, lon, ...}]
  * @param opts   { k, restarts, seed, trace }
  * @returns      { assign: Int32Array, k, trace? }
- *               trace (nur mit trace: true): Zwischenschritte jedes Durchlaufs für das Erklärvideo
+ *               trace (only with trace: true): intermediate steps of every run, for the explainer video
  */
 export function partition(teams, { k = 4, restarts = 60, seed = 42, trace = false } = {}) {
   const n = teams.length;
@@ -151,7 +151,7 @@ export function partition(teams, { k = 4, restarts = 60, seed = 42, trace = fals
   return { assign: best, k, ...(trace ? { trace: { runs, best: bestRun, D, caps } } : {}) };
 }
 
-/** Kennzahlen pro Staffel und gesamt. groupOf: Array mit Staffel-Index je Team. */
+/** Figures per league and in total. groupOf: league index per team. */
 export function stats(teams, groupOf, k) {
   const n = teams.length;
   const D = distanceMatrix(teams);
@@ -179,7 +179,7 @@ export function stats(teams, groupOf, k) {
   return {
     groups, teamKm,
     avgKm: n ? total / n : 0,
-    avgTrip: awayGames ? total / (2 * awayGames) : 0, // einfache Strecke pro Auswärtsspiel
+    avgTrip: awayGames ? total / (2 * awayGames) : 0, // one way per away game
     awayGames: n ? awayGames / n : 0,
     maxTeamKm: Math.max(0, ...teamKm),
     maxTrip: Math.max(0, ...groups.map(g => g.maxTrip)),
@@ -187,8 +187,8 @@ export function stats(teams, groupOf, k) {
   };
 }
 
-// Benennt Staffeln nach der Lage ihres Schwerpunkts relativ zum Gesamtschwerpunkt.
-// Bei k = 4 eindeutig Nord/Ost/Süd/West (beste Zuordnung über alle Permutationen).
+// Names leagues by the position of their centroid relative to the overall centroid.
+// With k = 4 the names are unique: Nord/Ost/Süd/West (best match over all permutations).
 export function compassNames(groups) {
   const all = groups.filter(g => g.centroid);
   const c = {
@@ -233,7 +233,7 @@ function* permutations(arr) {
   }
 }
 
-// Konvexe Hülle (Andrew's monotone chain) für die Flächen auf der Karte.
+// Convex hull (Andrew's monotone chain) for the league areas on the map.
 export function convexHull(points) {
   const pts = [...points].sort((a, b) => a.lon - b.lon || a.lat - b.lat);
   if (pts.length < 3) return pts;

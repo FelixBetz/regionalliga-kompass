@@ -1,9 +1,9 @@
-// Grenzen der fünf heutigen Regionalliga-Gebiete (Nord, Nordost, West, Südwest, Bayern).
-// Die Gebiete setzen sich aus ganzen Bundesländern zusammen. Gezeichnet werden nur die
-// Grenzen zwischen zwei Gebieten: Kanten, die zwei Bundesländer aus verschiedenen
-// Gebieten gemeinsam haben. Innere Ländergrenzen (z. B. Niedersachsen–Bremen) fallen weg.
+// Areas and borders of today's five regional leagues (Nord, Nordost, West, Südwest, Bayern).
+// Each area is made of whole federal states. Only the borders between two areas are
+// drawn: edges shared by two states of different areas. Inner state borders
+// (e.g. Niedersachsen and Bremen) disappear.
 
-// Bundesländer-Umrisse (vereinfacht, ca. 100 KB) aus github.com/isellsoap/deutschlandGeoJSON
+// Outlines of the federal states (simplified, about 100 KB) from github.com/isellsoap/deutschlandGeoJSON
 const SOURCE = 'https://cdn.jsdelivr.net/gh/isellsoap/deutschlandGeoJSON@main/2_bundeslaender/4_niedrig.geo.json';
 
 export const REGION_OF_STATE = {
@@ -19,8 +19,8 @@ let cached = null;
 
 /**
  * @returns Promise<{ states, lines }>
- *   states: GeoJSON der Bundesländer, jedes mit properties.region
- *   lines:  Linienzüge der Grenzen zwischen den Gebieten, je [[lat, lon], …]
+ *   states: GeoJSON of the federal states, each with properties.region
+ *   lines:  polylines of the borders between the areas, each [[lat, lon], ...]
  */
 export function loadRegionBorders() {
   if (!cached) {
@@ -38,7 +38,7 @@ export function loadRegionBorders() {
 function regionBorderLines(geojson) {
   const key = p => `${p[0].toFixed(5)},${p[1].toFixed(5)}`;
   const coord = new Map();   // key -> [lat, lon]
-  const edges = new Map();   // "a|b" -> Set(Gebiete)
+  const edges = new Map();   // "a|b" -> Set(areas)
   for (const f of geojson.features) {
     const region = REGION_OF_STATE[f.properties.name];
     if (!region) continue;
@@ -57,8 +57,8 @@ function regionBorderLines(geojson) {
     }
   }
 
-  // Nur Kanten zwischen zwei verschiedenen Gebieten behalten
-  const adj = new Map();     // Punkt -> [Kanten]
+  // Keep only edges between two different areas
+  const adj = new Map();     // point -> [edges]
   const keep = [];
   for (const [e, regions] of edges) {
     if (regions.size < 2) continue;
@@ -68,7 +68,7 @@ function regionBorderLines(geojson) {
     for (const p of [a, b]) { if (!adj.has(p)) adj.set(p, []); adj.get(p).push(ed); }
   }
 
-  // Einzelkanten zu durchgehenden Linienzügen verbinden (schönere Strichelung)
+  // Join single edges into continuous polylines (cleaner dashes)
   const lines = [];
   const extend = (path, end) => {
     for (;;) {

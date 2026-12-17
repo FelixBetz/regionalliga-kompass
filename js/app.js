@@ -8,7 +8,7 @@ const LEAGUE_COLOR = { nord: PALETTE[0], nordost: PALETTE[3], west: PALETTE[1], 
 const CACHE_KEY = y => `rlk:v1:season:${y}`;
 const store = {
   get(key, fallback) { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } },
-  set(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch { /* voll/privat */ } },
+  set(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch { /* full or private mode */ } },
 };
 
 const $ = sel => document.querySelector(sel);
@@ -18,38 +18,38 @@ const state = {
   data: null,
   view: 'kompass',
   k: 4,
-  excluded: new Set(store.get('rlk:excluded', [])), // Teamnamen
+  excluded: new Set(store.get('rlk:excluded', [])), // team names
   overrides: store.get('rlk:coords', {}),          // name -> {lat, lon}
-  placing: null,                                    // Teamname, der per Klick gesetzt wird
+  placing: null,                                    // team name to be placed by a click on the map
   result: null,
 };
 
-// ---------- Karte ----------
+// ---------- Map ----------
 const map = L.map('map', { zoomSnap: 0.25, zoomControl: false }).setView([51.2, 10.4], 6);
 L.control.zoom({ position: 'bottomright' }).addTo(map);
-// OpenStreetMap ohne API-Key; per CSS in ruhige Grautöne gesetzt (style.css, .leaflet-tile-pane),
-// damit die farbigen Staffeln im Vordergrund stehen.
+// OpenStreetMap without an API key; CSS turns it into calm greys (style.css, .leaflet-tile-pane)
+// so that the coloured leagues stand out.
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   maxZoom: 19,
   attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>-Mitwirkende',
 }).addTo(map);
 new ResizeObserver(() => map.invalidateSize()).observe(map.getContainer());
 
-// Heutige Verbandsgebiete (Regionalliga-Gebiete): leicht gestreifte Flächen unter den
-// Staffel-Flächen, Grenzlinien darüber, Marker ganz oben
+// Today's league areas: lightly hatched areas below the computed leagues,
+// border lines above them, markers on top
 map.createPane('regions').style.zIndex = 350;
 map.getPane('regions').style.pointerEvents = 'none';
 map.createPane('borders').style.zIndex = 420;
 map.getPane('borders').style.pointerEvents = 'none';
-map.createPane('regionLabels').style.zIndex = 450; // über den Staffel-Flächen, unter den Markern
+map.createPane('regionLabels').style.zIndex = 450; // above the league areas, below the markers
 map.getPane('regionLabels').style.pointerEvents = 'none';
 const borderLayer = L.layerGroup();
-// Beschriftungen bewusst in team-armen Gegenden (Heide, Uckermark, Eifel, Hunsrück, Niederbayern)
+// Labels placed on purpose in areas with few teams (Heide, Uckermark, Eifel, Hunsrück, Niederbayern)
 const REGION_LABELS = [
   ['Nord', 52.75, 9.75], ['Nordost', 53.15, 13.3], ['West', 50.5, 6.55],
   ['Südwest', 49.85, 7.15], ['Bayern', 48.65, 12.6],
 ];
-// Schräge Streifen je Verband in der Verbandsfarbe (SVG-Muster, von den Karten-Flächen per url(#…) genutzt)
+// Diagonal stripes per area in its colour (SVG patterns, used by the map areas via url(#...))
 function addHatchPatterns() {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('width', 0); svg.setAttribute('height', 0);
@@ -74,12 +74,12 @@ function initBorders() {
     if (borderLayer.getLayers().length) return;
     loadRegionBorders().then(({ states, lines }) => {
       if (borderLayer.getLayers().length) return;
-      // Flächen: jedes Bundesland in der Farbe seines Verbands, ohne eigene Umrandung
+      // Areas: every federal state in the colour of its area, without an outline of its own
       L.geoJSON(states, {
         pane: 'regions', interactive: false,
         style: f => ({ stroke: false, fillColor: `url(#hatch-${f.properties.region})`, fillOpacity: 1 }),
       }).addTo(borderLayer);
-      // Grenzlinien zwischen den Verbänden, mit weißer Kontur
+      // Border lines between the areas, with a white casing
       L.polyline(lines, { pane: 'borders', color: '#fff', weight: 5, opacity: 0.9, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(borderLayer);
       L.polyline(lines, { pane: 'borders', color: '#17171a', weight: 2, opacity: 0.8, dashArray: '8 5', lineJoin: 'round', interactive: false }).addTo(borderLayer);
       REGION_LABELS.forEach(([name, lat, lon]) => L.marker([lat, lon], {
@@ -106,7 +106,7 @@ map.on('click', e => {
   recompute();
 });
 
-// ---------- Laden ----------
+// ---------- Loading ----------
 function currentSeasonYear() {
   const now = new Date();
   return now.getMonth() >= 6 ? now.getFullYear() : now.getFullYear() - 1;
@@ -118,8 +118,8 @@ function setStatus(msg, isError = false) {
   el.classList.toggle('error', isError);
 }
 
-// Reihenfolge: Speicher dieser Sitzung → Browser-Cache → Schnappschuss im Repo → live über die APIs.
-// "Neu laden" (force) geht immer live.
+// Order: memory of this page -> browser cache -> snapshot in the repo -> live from the APIs.
+// "Neu laden" (force) always loads live.
 const memo = new Map();
 
 async function fetchSnapshot(year) {
@@ -148,13 +148,13 @@ async function getSeason(year, { force = false, liveOk = true } = {}) {
   }
 }
 
-// Ein Team über die Saisons hinweg wiedererkennen (Name kann leicht variieren, der Artikel nicht).
+// Recognise a team across seasons (the name may vary slightly, the article does not).
 const teamKey = t => t.title + (/\bII\b/.test(t.name) && !/\bII\b/.test(t.title) ? ' II' : '');
 
 let loadSeq = 0;
 
 async function load(year, { force = false, fit = true } = {}) {
-  const seq = ++loadSeq; // nur der zuletzt angestoßene Ladevorgang wird angezeigt
+  const seq = ++loadSeq; // only the most recently started load is shown
   if (!memo.has(year)) setStatus('Daten werden geladen …');
   let data;
   try {
@@ -163,11 +163,11 @@ async function load(year, { force = false, fit = true } = {}) {
     if (seq === loadSeq) setStatus(`Laden fehlgeschlagen: ${err.message}`, true);
     return false;
   }
-  // Zu- und Abgänge gegenüber der Vorsaison (nur aus Cache/Schnappschuss, keine Extra-Abfrage)
+  // Teams added and gone compared with the previous season (cache or snapshot only, no extra request)
   const prev = year > FIRST_SEASON ? await getSeason(year - 1, { liveOk: false }) : null;
   if (seq !== loadSeq) return false;
   state.data = data;
-  // Ist die Vorsaison lückenhaft (ältere Wikipedia-Seiten), wären die Zu-/Abgänge falsch: dann weglassen.
+  // If the previous season is incomplete (older Wikipedia pages), the changes would be wrong: leave them out.
   const prevComplete = prev && !(prev.warnings || []).length && prev.teams.length >= 0.85 * data.teams.length;
   if (prevComplete) {
     const prevKeys = new Set(prev.teams.map(teamKey));
@@ -186,7 +186,7 @@ async function load(year, { force = false, fit = true } = {}) {
   return true;
 }
 
-// Teams mit aktuellen Koordinaten (inkl. eigener Korrekturen)
+// Teams with current coordinates (including the user's corrections)
 function placedTeams() {
   return state.data.teams.map(t => {
     const o = state.overrides[t.name];
@@ -194,27 +194,27 @@ function placedTeams() {
   });
 }
 
-// ---------- Berechnung ----------
+// ---------- Computation ----------
 function recompute({ fit = false } = {}) {
   if (!state.data) return;
   const all = placedTeams();
   const located = all.filter(t => Number.isFinite(t.lat));
   const missing = all.filter(t => !Number.isFinite(t.lat));
 
-  // Heute: echte Ligazugehörigkeit
+  // Today: the real league of each team
   const leagueIdx = Object.fromEntries(LEAGUES.map((l, i) => [l.key, i]));
   const ist = stats(located, located.map(t => leagueIdx[t.league]), LEAGUES.length);
   ist.names = LEAGUES.map(l => l.name);
   ist.colors = LEAGUES.map(l => LEAGUE_COLOR[l.key]);
 
-  // Algorithmus
+  // Algorithm
   const pool = located.filter(t => !state.excluded.has(t.name));
   const k = Math.min(state.k, Math.max(1, pool.length));
   const { assign } = partition(pool, { k });
   const algo = stats(pool, assign, k);
   algo.names = compassNames(algo.groups);
   algo.colors = groupColors(algo.names);
-  // Staffeln von Nord nach Süd sortiert anzeigen
+  // Show the leagues sorted from north to south
   algo.order = algo.groups.map((_, g) => g)
     .sort((a, b) => (algo.groups[b].centroid?.lat ?? 0) - (algo.groups[a].centroid?.lat ?? 0));
   ist.order = LEAGUES.map((_, i) => i);
@@ -224,7 +224,7 @@ function recompute({ fit = false } = {}) {
   render({ fit });
 }
 
-// Farben stabil nach Himmelsrichtung (bei 4 Staffeln), sonst nach Index
+// Colours stay fixed per compass direction (with 4 leagues), otherwise by index
 function groupColors(names) {
   const byName = { Nord: PALETTE[0], Ost: PALETTE[3], Süd: PALETTE[4], West: PALETTE[1] };
   return names.map((n, g) => (names.length === 4 && byName[n]) || PALETTE[g % PALETTE.length]);
@@ -244,7 +244,7 @@ function showExplainer(startAt = 0) {
   });
 }
 
-// ---------- Darstellung ----------
+// ---------- Rendering ----------
 function render({ fit }) {
   const r = state.result;
   const isAlgo = state.view === 'kompass';
@@ -253,7 +253,7 @@ function render({ fit }) {
   const groupOf = isAlgo ? r.assign : r.located.map(t => LEAGUES.findIndex(l => l.key === t.league));
   const algoGroupByName = new Map(r.pool.map((t, i) => [t.name, i]));
 
-  // Flächen
+  // Areas
   hullLayer.clearLayers();
   view.groups.forEach((g, gi) => {
     const hull = convexHull(g.members.map(i => teams[i]));
@@ -264,7 +264,7 @@ function render({ fit }) {
     }
   });
 
-  // Marker
+  // Markers
   markerLayer.clearLayers();
   markers.clear();
   for (const t of r.located) {
@@ -304,7 +304,7 @@ function render({ fit }) {
     markers.set(t.name, m);
   }
 
-  // Teams, die gegenüber der Vorsaison nicht mehr dabei sind, als gestrichelte "Geister"
+  // Teams gone since the previous season, shown as dashed "ghosts"
   for (const t of state.changes ? state.changes.gone : []) {
     const o = state.overrides[t.name];
     const pos = o || (Number.isFinite(t.lat) ? t : null);
@@ -342,13 +342,13 @@ function renderChanges() {
   el.innerHTML = chip('in', '+', 'Neu dabei', added) + chip('out', '−', 'Nicht mehr dabei', gone);
 }
 
-// ---------- Zeitreise ----------
+// ---------- Time travel ----------
 const anim = { playing: false, timer: null, token: 0 };
 
 function animYears() {
   const cur = +$('#season').options[0].value;
-  // Vor 2017/18 sind die Wikipedia-Seiten anders aufgebaut und die Teamlisten teils lückenhaft,
-  // deshalb höchstens 10 Saisons in der Zeitreise.
+  // Before 2017/18 the Wikipedia pages are built differently and the team lists are partly incomplete,
+  // so time travel covers at most 10 seasons.
   const span = Math.min(10, Math.max(2, +$('#span').value || 10));
   const from = Math.max(FIRST_SEASON, cur - span + 1);
   return Array.from({ length: cur - from + 1 }, (_, i) => from + i);
@@ -386,20 +386,20 @@ async function play() {
   const token = anim.token;
   const years = animYears();
 
-  // Erst alle Saisons laden, damit die Animation danach flüssig läuft.
+  // Load all seasons first so that the animation runs smoothly afterwards.
   const available = [];
   for (const [i, y] of years.entries()) {
     setStatus(`Zeitreise: ${seasonLabel(y)} wird geladen (${i + 1}/${years.length}) …`);
-    try { await getSeason(y); available.push(y); } catch { /* Saison fehlt, wird übersprungen */ }
+    try { await getSeason(y); available.push(y); } catch { /* season missing, skipped */ }
     if (token !== anim.token) return;
   }
   if (!available.length) { setPlaying(false); setStatus('Keine Saison im Zeitraum verfügbar.', true); return; }
 
-  // Karte einmal auf alle Teams aller Saisons einpassen
+  // Fit the map once to all teams of all seasons
   const pts = available.flatMap(y => memo.get(y).teams.filter(t => Number.isFinite(t.lat)).map(t => [t.lat, t.lon]));
   map.fitBounds(L.latLngBounds(pts), { padding: [30, 30] });
 
-  // Am Ende gestoppt? Dann von vorn, sonst ab der aktuell gewählten Saison weiter.
+  // Stopped at the end? Then start over, otherwise continue from the selected season.
   const current = state.data && state.data.year;
   let i = available.indexOf(current);
   if (i < 0 || i === available.length - 1) i = 0;
@@ -418,7 +418,7 @@ async function play() {
 function renderCompare() {
   const { ist, algo, k } = state.result;
   const one = n => n.toLocaleString('de-DE', { maximumFractionDigits: 1 });
-  // Große Zahl: Algorithmus. Darunter: heutiger Wert und Abweichung.
+  // Large number: algorithm. Below it: today's value and the difference.
   const kpi = (label, a, b, unit, format = fmt) => {
     const pct = a ? Math.round((b / a - 1) * 100) : 0;
     const cls = pct > 0 ? 'up' : pct < 0 ? 'down' : '';
@@ -466,7 +466,7 @@ function renderStatus() {
   const { warnings = [], loadedAt } = state.data;
   $('.season-badge').title = `Datenstand ${new Date(loadedAt).toLocaleDateString('de-DE')}`;
   const el = $('#status');
-  // Im Normalfall bleibt die Statuszeile leer; sie zeigt nur Hinweise und Fehler.
+  // Normally the status line stays empty; it shows only hints and errors.
   el.classList.toggle('error', warnings.length > 0);
   const parts = warnings.map(w => `⚠ ${escapeHtml(w)}`);
   if (missing.length) {
@@ -495,7 +495,7 @@ function initControls() {
     if (b) { setPlaying(false); load(+b.dataset.year, { fit: false }); }
   });
 
-  // Offene Popover schließen, wenn außerhalb geklickt wird
+  // Close open popovers on a click outside
   document.addEventListener('click', e => {
     document.querySelectorAll('details.pop[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; });
   });
@@ -552,7 +552,7 @@ function escapeHtml(s) {
 }
 const escapeAttr = escapeHtml;
 
-// Direktlink zum Erklärvideo: #video öffnet es, #video=40 springt an Sekunde 40
+// Deep link to the explainer video: #video opens it, #video=40 jumps to second 40
 load(initControls()).then(ok => {
   const m = location.hash.match(/^#video(?:=(\d+(?:\.\d+)?))?$/);
   if (ok && m) showExplainer(m[1] ? +m[1] : 0);

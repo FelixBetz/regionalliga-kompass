@@ -1,6 +1,6 @@
-// Datenbeschaffung: Teamlisten aus den Wikipedia-Saisonseiten,
-// Koordinaten aus Wikidata (Heimspielstätte P115, sonst Sitz P159 / Ort P131).
-// Beide APIs erlauben CORS mit origin=*, funktionieren also auf GitHub Pages.
+// Data loading: team lists from the Wikipedia season pages,
+// coordinates from Wikidata (home ground P115, else seat P159 / location P131).
+// Both APIs allow CORS with origin=*, so they work on GitHub Pages.
 
 const WP = 'https://de.wikipedia.org/w/api.php';
 const WD = 'https://www.wikidata.org/w/api.php';
@@ -13,7 +13,7 @@ export const LEAGUES = [
   { key: 'bayern',  name: 'Regionalliga Bayern' },
 ];
 
-// Fünf Regionalligen gibt es seit 2012/13.
+// The five regional leagues exist since 2012/13.
 export const FIRST_SEASON = 2012;
 
 export function seasonLabel(year) {
@@ -33,7 +33,7 @@ async function api(base, params) {
   for (const [k, v] of Object.entries({ ...params, format: 'json', origin: '*' })) {
     url.searchParams.set(k, v);
   }
-  // Wikimedia drosselt bei vielen Anfragen (HTTP 429): dann kurz warten und erneut versuchen.
+  // Wikimedia throttles many requests (HTTP 429): wait a moment and try again.
   for (let attempt = 0; ; attempt++) {
     const res = await fetch(url);
     if (res.ok) return res.json();
@@ -60,8 +60,8 @@ function cleanName(s) {
     .trim();
 }
 
-// Liest den Abschnitt "== Teilnehmer ==" und nimmt aus jeder "**"-Zeile den ersten
-// Artikel-Link (Datei-Links werden übersprungen).
+// Reads the section "== Teilnehmer ==" and takes the first article link of every
+// "**" line (file links are skipped).
 export async function fetchLeagueTeams(league, year) {
   const page = pageTitle(league, year);
   const d = await api(WP, { action: 'parse', page, prop: 'wikitext', formatversion: 2, redirects: 1 });
@@ -81,11 +81,11 @@ export async function fetchLeagueTeams(league, year) {
     return out;
   };
 
-  // 1. Weg (neuere Seiten): Liste im Abschnitt "Teilnehmer", eine "**"-Zeile pro Team
+  // First way (newer pages): list in the section "Teilnehmer", one "**" line per team
   const fromList = collect(section(w, 'Teilnehmer').split('\n')
     .filter(line => /^\*\*/.test(line))
     .map(line => articleLinks(line)[0]).filter(Boolean));
-  // 2. Weg (ältere Seiten listen dort oft nur die Aufsteiger): erste Spalte der Kreuztabelle
+  // Second way (older pages often list only the promoted teams there): first column of the results grid
   const fromGrid = collect(section(w, 'Kreuztabelle').split('\n')
     .filter(line => /^\|(?![-}+])/.test(line))
     .map(line => articleLinks(line.split('||')[0])[0]).filter(Boolean));
@@ -107,8 +107,8 @@ function articleLinks(text) {
     .filter(x => !/^(Datei|File|Bild|Image|Kategorie):/i.test(x[1]));
 }
 
-// Die Saisonseiten enthalten eine Karte der Spielorte ({{Positionskarte~ … label=[[Ort]] lat=… long=…}}).
-// Sie dient als Rückfall, wenn Wikidata keine brauchbare Koordinate liefert.
+// The season pages contain a map of the grounds ({{Positionskarte~ ... label=[[Ort]] lat=... long=...}}).
+// It is the fallback when Wikidata has no usable coordinate.
 function parseLocationMap(text) {
   const places = [];
   for (const line of text.split('\n')) {
@@ -146,8 +146,8 @@ function matchPlace(teamName, places) {
   return best && { lat: best.p.lat, lon: best.p.lon, source: `Spielort laut Saisonseite: ${best.name}` };
 }
 
-// Koordinaten eines ganzen Bundeslands oder Staats sind für einen Verein unbrauchbar.
-// (Berlin, Hamburg und Bremen sind zugleich Städte und bleiben deshalb erlaubt.)
+// Coordinates of a whole federal state or country are useless for a club.
+// (Berlin, Hamburg and Bremen are cities as well and therefore stay allowed.)
 const TOO_COARSE = new Set(['Deutschland', 'Baden-Württemberg', 'Bayern', 'Brandenburg',
   'Hessen', 'Mecklenburg-Vorpommern', 'Niedersachsen', 'Nordrhein-Westfalen', 'Rheinland-Pfalz',
   'Saarland', 'Sachsen', 'Sachsen-Anhalt', 'Schleswig-Holstein', 'Thüringen']);
@@ -158,7 +158,7 @@ function activeClaims(entity, prop) {
   const claims = (entity && entity.claims && entity.claims[prop]) || [];
   return claims
     .filter(c => c.rank !== 'deprecated' && c.mainsnak.datavalue)
-    .filter(c => !(c.qualifiers && c.qualifiers.P582)) // ohne Enddatum = aktuell
+    .filter(c => !(c.qualifiers && c.qualifiers.P582)) // no end date = current
     .sort((a, b) => (b.rank === 'preferred') - (a.rank === 'preferred'));
 }
 
@@ -182,7 +182,7 @@ async function getEntities(ids) {
   return out;
 }
 
-// Schon aufgelöste Vereine merken: Über mehrere Saisons hinweg tauchen meist dieselben auf.
+// Remember clubs already resolved: the same ones show up over many seasons.
 const coordCache = new Map();
 
 export function rememberCoords(teams) {
@@ -193,7 +193,7 @@ export function rememberCoords(teams) {
   }
 }
 
-// Liefert Map<Wikipedia-Titel, {lat, lon, source}>
+// Returns Map<Wikipedia title, {lat, lon, source}>
 export async function resolveCoords(titles, onProgress = () => {}) {
   const known = new Map();
   for (const t of titles) if (coordCache.has(t)) known.set(t, coordCache.get(t));
@@ -229,7 +229,7 @@ async function resolveCoordsUncached(titles, onProgress) {
   onProgress('Vereinsdaten werden aus Wikidata geladen …');
   const clubs = await getEntities([...new Set(qidByTitle.values())]);
 
-  // Kandidaten je Verein in Prioritätsreihenfolge
+  // Candidates per club, in order of priority
   const candidates = new Map();
   const needed = new Set();
   for (const [title, q] of qidByTitle) {
@@ -262,7 +262,7 @@ async function resolveCoordsUncached(titles, onProgress) {
   return result;
 }
 
-// Lädt alle Ligen einer Saison inkl. Koordinaten.
+// Loads all leagues of a season, including coordinates.
 export async function loadSeason(year, onProgress = () => {}) {
   const warnings = [];
   const teams = [];
@@ -289,7 +289,7 @@ export async function loadSeason(year, onProgress = () => {}) {
     if (c) Object.assign(t, { lat: c.lat, lon: c.lon, coordSource: c.source });
   });
 
-  // Zweite Mannschaften ohne Position: Ort des Stammvereins nehmen
+  // Reserve teams without a position: use the location of the parent club
   const orphans = teams.filter(t => !Number.isFinite(t.lat) && /\sII$/.test(t.title));
   if (orphans.length) {
     try {
@@ -298,7 +298,7 @@ export async function loadSeason(year, onProgress = () => {}) {
         const c = parents.get(t.title.replace(/\s+II$/, ''));
         if (c) Object.assign(t, { lat: c.lat, lon: c.lon, coordSource: `${c.source} (Stammverein)` });
       }
-    } catch { /* bleibt ohne Position */ }
+    } catch { /* stays without a position */ }
   }
   rememberCoords(teams);
   return { year, teams, warnings, loadedAt: new Date().toISOString() };
