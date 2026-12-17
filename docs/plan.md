@@ -10,10 +10,10 @@
   heute, Zeitreise, Erklärvideo, heutige Verbandsgebiete.
 - Projekt auf den Aufbau nach den Regeln gebracht: privat, MIT, `CLAUDE.md`, ADRs, Runbooks, Tests, `check.ps1`,
   Hooks. Code-Kommentare englisch.
-- GitHub Pages muss Felix noch einschalten ([Runbook GitHub Pages](runbooks/github-pages.md)).
+- Die Seite ist live: <https://felixbetz.github.io/regionalliga-kompass/>.
+- S7: Zu- und Abgänge erscheinen als Auf- und Absteiger (▲/▼), von Felix getestet.
 
-**Nächster Schritt:** S7 Auf- und Absteiger ist entwickelt und wartet auf Felix' Test
-([Testplan](schritte/s7-auf-und-absteiger.md#prüfung)).
+**Nächster Schritt:** S8, Ziel legt Felix fest (Vorschläge unter „Offene Punkte“).
 
 ## Schritte
 
@@ -30,7 +30,7 @@ Schritt beginnt.
 | S4 | Erklärvideo zum Algorithmus | ✅ |
 | S5 | Heutige Verbandsgebiete auf der Karte | ✅ |
 | S6 | Veröffentlichung auf GitHub Pages vorbereitet | ✅ |
-| [S7](schritte/s7-auf-und-absteiger.md) | Zu- und Abgänge als Auf- und Absteiger kennzeichnen | 🔄 |
+| [S7](schritte/s7-auf-und-absteiger.md) | Zu- und Abgänge als Auf- und Absteiger kennzeichnen | ✅ |
 | S8 | offen, siehe „Offene Punkte“ | ⏳ |
 
 S1 bis S6 entstanden vor dem Projektaufbau, in einer Sitzung am 2026-12-16 und 2026-12-17; sie haben keine
@@ -47,7 +47,7 @@ Zu entscheiden (Felix), je mit Empfehlung von Claude:
   erweitern.
 - [ ] Prettier und ESLint als Formatierer und Linter? Empfehlung: erst, wenn mehr Code dazukommt; sie brauchen npm
   und eine Lock-Datei, das Projekt kommt bisher ohne Abhängigkeiten aus.
-- [ ] GitHub Pages einschalten (Felix, in den Einstellungen des Repos).
+- [x] GitHub Pages einschalten (Felix, erledigt 2026-12-17).
 
 ## Ideen
 

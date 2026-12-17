@@ -2,7 +2,7 @@
 
 # S7 Auf- und Absteiger
 
-Noch nicht abgeschlossen (wartet auf Felix' Test).
+Abgeschlossen 2026-12-17.
 
 ## Ziel
 
@@ -44,7 +44,7 @@ Testplan für Felix (Seite lokal mit `python -m http.server 8000`, dann <http://
 Ergebnis:
 
 - Tests: 32 von 32 bestanden (`node --test`, 2026-12-17).
-- Felix im Browser (JJJJ-MM-TT): ...
+- Felix im Browser auf der Live-Seite (2026-12-17): bestanden, „passt alles“.
 
 ## Erkenntnisse
 
