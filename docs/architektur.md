@@ -50,11 +50,12 @@ flowchart TD
   APP --> ALGO[js/algo.js: Einteilung und Kennzahlen]
   APP --> EXP[js/explainer.js: Erklärvideo]
   APP --> BOR[js/borders.js: heutige Verbandsgebiete]
+  APP --> CHG[js/changes.js: Auf- und Absteiger]
   EXP --> ALGO
 ```
 
 Teile: [js/app.js](../js/app.js) · [js/data.js](../js/data.js) · [js/algo.js](../js/algo.js) ·
-[js/explainer.js](../js/explainer.js) · [js/borders.js](../js/borders.js)
+[js/explainer.js](../js/explainer.js) · [js/borders.js](../js/borders.js) · [js/changes.js](../js/changes.js)
 
 - **data.js** liest die Teamliste aus dem Abschnitt „Teilnehmer“ der Saisonseite, bei älteren Seiten aus der ersten
   Spalte der Kreuztabelle. Koordinaten kommen aus Wikidata (Spielstätte P115, Verein, Sitz P159, Ort P131); ganze
@@ -65,6 +66,8 @@ Teile: [js/app.js](../js/app.js) · [js/data.js](../js/data.js) · [js/algo.js](
 - **app.js** zeigt Karte und Seitenleiste, vergleicht mit den heutigen Ligen, spielt die Zeitreise ab und merkt sich
   verschobene Marker und ausgeschlossene Teams im `localStorage`.
 - **explainer.js** zeichnet das Erklärvideo auf ein Canvas ([ADR 0004](adr/0004-erklaervideo-als-canvas-animation.md)).
+- **changes.js** vergleicht zwei Saisons und ordnet jeden Zu- und Abgang als Auf- oder Absteiger ein; dafür
+  liest data.js je Saison auch die 20 Teams der 3. Liga aus deren Abschlusstabelle.
 - **borders.js** setzt die fünf Gebiete aus Bundesländer-Umrissen zusammen und berechnet die Grenzlinien zwischen
   ihnen ([ADR 0005](adr/0005-verbandsgebiete-aus-bundeslaendern.md)).
 

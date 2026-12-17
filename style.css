@@ -128,6 +128,17 @@ select:focus-visible, input:focus-visible, button:focus-visible, summary:focus-v
 .team-marker.ghost { background: transparent; border: 2px dashed var(--bad); box-shadow: none; opacity: .75; }
 @keyframes pop { 0% { transform: scale(2.4); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .team-marker.new { animation: none; } }
+/* Promoted (up) and relegated (down) teams: small arrow above the marker */
+.team-marker { position: relative; }
+.team-marker[data-dir]::after {
+  position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); margin-bottom: 1px;
+  font-size: 10px; line-height: 1; text-shadow: 0 0 2px #fff, 0 0 2px #fff;
+}
+.team-marker[data-dir="up"]::after { content: '▲'; color: var(--good); }
+.team-marker[data-dir="down"]::after { content: '▼'; color: var(--bad); }
+.dir { font-weight: 700; }
+.dir.up { color: var(--good); }
+.dir.down { color: var(--bad); }
 .leaflet-tooltip { font: 12px/1.45 Inter, ui-sans-serif, system-ui, sans-serif; border-radius: 8px; border: 1px solid var(--line); box-shadow: var(--shadow); padding: 6px 9px; }
 .leaflet-control-zoom { border: none !important; box-shadow: var(--shadow) !important; border-radius: 10px !important; overflow: hidden; }
 .leaflet-control-attribution { font-size: 10px; }
@@ -163,7 +174,10 @@ select:focus-visible, input:focus-visible, button:focus-visible, summary:focus-v
 .chg.in summary { background: #e7f5ee; color: var(--good); }
 .chg.out summary { background: #fdecea; color: var(--bad); }
 .chg .pop-panel { top: auto; bottom: calc(100% + 8px); left: auto; right: 0; width: 300px; max-height: 50vh; overflow: auto; }
-.chg ul { margin: 0; padding-left: 16px; columns: 2; column-gap: 14px; font-size: 12px; }
+.chg ul { margin: 0 0 8px; padding-left: 16px; columns: 2; column-gap: 14px; font-size: 12px; }
+.chg.in .pop-panel { left: 0; right: auto; max-width: calc(100vw - 32px); }
+.chg h4 { margin: 8px 0 4px; font-size: 12px; font-weight: 600; }
+.chg summary .dir { margin-left: 2px; font-weight: 650; }
 
 /* ---------- Side panel ---------- */
 .side { display: flex; flex-direction: column; min-height: 0; padding: 12px; gap: 10px; overflow: hidden; }

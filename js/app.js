@@ -1,11 +1,13 @@
 import { LEAGUES, FIRST_SEASON, seasonLabel, loadSeason, rememberCoords } from './data.js';
 import { partition, stats, compassNames, convexHull, capacities } from './algo.js';
 import { openExplainer } from './explainer.js';
+import { seasonChanges } from './changes.js';
 import { loadRegionBorders } from './borders.js';
 
 const PALETTE = ['#1f4fd1', '#d1392b', '#13875a', '#d58a00', '#7a3fd1', '#0e8fa8', '#c2357a', '#5b5b55'];
 const LEAGUE_COLOR = { nord: PALETTE[0], nordost: PALETTE[3], west: PALETTE[1], suedwest: PALETTE[2], bayern: PALETTE[4] };
-const CACHE_KEY = y => `rlk:v1:season:${y}`;
+// v2: seasons carry the list of the 3. Liga (to tell promoted from relegated teams)
+const CACHE_KEY = y => `rlk:v2:season:${y}`;
 const store = {
   get(key, fallback) { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } },
   set(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch { /* full or private mode */ } },
@@ -148,9 +150,6 @@ async function getSeason(year, { force = false, liveOk = true } = {}) {
   }
 }
 
-// Recognise a team across seasons (the name may vary slightly, the article does not).
-const teamKey = t => t.title + (/\bII\b/.test(t.name) && !/\bII\b/.test(t.title) ? ' II' : '');
-
 let loadSeq = 0;
 
 async function load(year, { force = false, fit = true } = {}) {
@@ -170,13 +169,9 @@ async function load(year, { force = false, fit = true } = {}) {
   // If the previous season is incomplete (older Wikipedia pages), the changes would be wrong: leave them out.
   const prevComplete = prev && !(prev.warnings || []).length && prev.teams.length >= 0.85 * data.teams.length;
   if (prevComplete) {
-    const prevKeys = new Set(prev.teams.map(teamKey));
-    const nowKeys = new Set(data.teams.map(teamKey));
-    state.changes = {
-      prevYear: year - 1,
-      added: new Set(data.teams.filter(t => !prevKeys.has(teamKey(t))).map(t => t.name)),
-      gone: prev.teams.filter(t => !nowKeys.has(teamKey(t))),
-    };
+    const c = seasonChanges(prev, data);
+    // Direction of each arriving team by name: 'up', 'down' or null (unknown)
+    state.changes = { ...c, dirOf: new Map(c.added.map(x => [x.team.name, x.dir])) };
   } else {
     state.changes = null;
   }
@@ -279,10 +274,12 @@ function render({ fit }) {
       const g = groupOf[i];
       color = view.colors[g]; groupLabel = view.names[g]; km = view.teamKm[i];
     }
+    const isNew = state.changes && state.changes.dirOf.has(t.name);
+    const dir = isNew ? state.changes.dirOf.get(t.name) : null;
     const icon = L.divIcon({
       className: '',
       html: `<div class="team-marker${excluded && isAlgo ? ' excluded' : ''}${t.manual ? ' manual' : ''}${
-        state.changes && state.changes.added.has(t.name) ? ' new' : ''}" style="--c:${color}"></div>`,
+        isNew ? ' new' : ''}"${dir ? ` data-dir="${dir}"` : ''} style="--c:${color}"></div>`,
       iconSize: [14, 14], iconAnchor: [7, 7],
     });
     const m = L.marker([t.lat, t.lon], { icon, draggable: true, keyboard: false, title: t.name });
@@ -290,6 +287,7 @@ function render({ fit }) {
     m.bindTooltip(
       `<strong>${escapeHtml(t.name)}</strong><br>` +
       `Heute: ${escapeHtml(leagueName)}<br>` +
+      (isNew ? `${moveText('in', dir)}<br>` : '') +
       (isAlgo ? `Algorithmus: ${excluded ? 'nicht berücksichtigt' : `Staffel ${escapeHtml(groupLabel)}`}<br>` : '') +
       (km !== null ? `Reise-km/Saison: ${fmt(km)}<br>` : '') +
       `<span style="color:#6b6b66">${t.manual ? 'Position manuell gesetzt' : escapeHtml(t.coordSource || '')}</span>`,
@@ -305,14 +303,15 @@ function render({ fit }) {
   }
 
   // Teams gone since the previous season, shown as dashed "ghosts"
-  for (const t of state.changes ? state.changes.gone : []) {
+  for (const { team: t, dir } of state.changes ? state.changes.gone : []) {
     const o = state.overrides[t.name];
     const pos = o || (Number.isFinite(t.lat) ? t : null);
     if (!pos) continue;
     L.marker([pos.lat, pos.lon], {
-      icon: L.divIcon({ className: '', html: '<div class="team-marker ghost"></div>', iconSize: [14, 14], iconAnchor: [7, 7] }),
+      icon: L.divIcon({ className: '', html: `<div class="team-marker ghost"${dir ? ` data-dir="${dir}"` : ''}></div>`,
+        iconSize: [14, 14], iconAnchor: [7, 7] }),
       keyboard: false, title: t.name, zIndexOffset: -1000,
-    }).bindTooltip(`<strong>${escapeHtml(t.name)}</strong><br>${seasonLabel(state.changes.prevYear)} noch dabei, jetzt nicht mehr`,
+    }).bindTooltip(`<strong>${escapeHtml(t.name)}</strong><br>${seasonLabel(state.changes.prevYear)} noch dabei<br>${moveText('out', dir)}`,
       { direction: 'top', offset: [0, -6] }).addTo(markerLayer);
   }
 
@@ -326,20 +325,36 @@ function render({ fit }) {
   renderStatus();
 }
 
+// Wording for teams that changed league: 'in' = new this season, 'out' = gone since the previous one.
+const MOVES = {
+  in: { up: 'Aufsteiger aus der Oberliga', down: 'Absteiger aus der 3. Liga', null: 'Neu dabei' },
+  out: { up: 'Aufsteiger in die 3. Liga', down: 'Absteiger in die Oberliga oder zurückgezogen', null: 'Nicht mehr dabei' },
+};
+const ARROW = { up: '▲', down: '▼' };
+
+function moveText(kind, dir) {
+  return dir ? `<b class="dir ${dir}">${ARROW[dir]}</b> ${MOVES[kind][dir]}` : MOVES[kind].null;
+}
+
 function renderChanges() {
   const c = state.changes;
   const el = $('#changes');
   if (!c) { el.innerHTML = ''; return; }
-  const added = [...c.added].sort((a, b) => a.localeCompare(b, 'de'));
-  const gone = c.gone.map(t => t.name).sort((a, b) => a.localeCompare(b, 'de'));
   const open = new Set([...el.querySelectorAll('details[open]')].map(d => d.dataset.kind));
-  const chip = (kind, sign, label, list) => `
+  const chip = (kind, sign, word, list) => {
+    const parts = ['up', 'down', null].map(dir => ({
+      dir, names: list.filter(x => x.dir === dir).map(x => x.team.name).sort((a, b) => a.localeCompare(b, 'de')),
+    })).filter(p => p.names.length);
+    const counts = parts.filter(p => p.dir).map(p => `<b class="dir ${p.dir}">${ARROW[p.dir]}${p.names.length}</b>`).join(' ');
+    return `
     <details class="chg pop ${kind}" data-kind="${kind}"${open.has(kind) ? ' open' : ''}>
-      <summary title="${label} gegenüber ${seasonLabel(c.prevYear)}">${sign}${list.length} ${kind === 'in' ? 'neu' : 'weg'}</summary>
-      <div class="pop-panel"><h3>${label} gegenüber ${seasonLabel(c.prevYear)}</h3>
-        <ul>${list.map(n => `<li>${escapeHtml(n)}</li>`).join('') || '<li>–</li>'}</ul></div>
+      <summary title="${word} gegenüber ${seasonLabel(c.prevYear)}: ▲ Aufsteiger, ▼ Absteiger">${sign}${list.length} ${word}${counts ? ` ${counts}` : ''}</summary>
+      <div class="pop-panel"><h3>${word} gegenüber ${seasonLabel(c.prevYear)}</h3>
+        ${parts.map(p => `<h4>${moveText(kind, p.dir)} (${p.names.length})</h4>
+        <ul>${p.names.map(n => `<li>${escapeHtml(n)}</li>`).join('')}</ul>`).join('') || '<p>–</p>'}</div>
     </details>`;
-  el.innerHTML = chip('in', '+', 'Neu dabei', added) + chip('out', '−', 'Nicht mehr dabei', gone);
+  };
+  el.innerHTML = chip('in', '+', 'neu', c.added) + chip('out', '−', 'weg', c.gone);
 }
 
 // ---------- Time travel ----------
@@ -437,7 +452,8 @@ function renderCompare() {
 
 function renderGroups(view, teams, isAlgo) {
   $('#groups-title').textContent = isAlgo ? 'Staffeln laut Algorithmus' : 'Regionalligen heute';
-  const added = state.changes ? state.changes.added : new Set();
+  const dirOf = state.changes ? state.changes.dirOf : new Map();
+  const nameHtml = n => (dirOf.get(n) ? `<b class="dir ${dirOf.get(n)}">${ARROW[dirOf.get(n)]}</b>` : '') + escapeHtml(n);
   const html = view.order.map(gi => {
     const g = view.groups[gi];
     const members = [...g.members].sort((a, b) => teams[a].name.localeCompare(teams[b].name, 'de'));
@@ -449,8 +465,8 @@ function renderGroups(view, teams, isAlgo) {
           <h3><span class="dot"></span>${escapeHtml(title)} <span class="muted" style="font-weight:400">${g.members.length}</span></h3>
           <span class="meta" title="Weiteste Strecke: ${escapeAttr(far)}">Ø ${fmt(g.avgKm)} km · max ${fmt(g.maxTrip)} km</span>
         </header>
-        <p class="names">${members.map(i => `<span data-team="${escapeAttr(teams[i].name)}"${added.has(teams[i].name) ? ' class="newteam"' : ''}
-          title="${isAlgo ? 'Klicken: aus der Berechnung nehmen' : 'Klicken: auf der Karte zeigen'}">${escapeHtml(teams[i].name)}</span>`).join(' <i>·</i> ')}</p>
+        <p class="names">${members.map(i => `<span data-team="${escapeAttr(teams[i].name)}"${dirOf.has(teams[i].name) ? ' class="newteam"' : ''}
+          title="${isAlgo ? 'Klicken: aus der Berechnung nehmen' : 'Klicken: auf der Karte zeigen'}">${nameHtml(teams[i].name)}</span>`).join(' <i>·</i> ')}</p>
       </article>`;
   }).join('');
 

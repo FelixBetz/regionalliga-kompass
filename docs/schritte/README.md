@@ -8,6 +8,7 @@ abgeschlossen und die Datei wird danach nicht mehr geändert. Sie hält fest, wa
 
 | Schritt | Abgeschlossen |
 |---|---|
+| [S7 Auf- und Absteiger](s7-auf-und-absteiger.md) | wartet auf Felix' Test |
 | S1 bis S6 | 2026-12-17, vor dem Projektaufbau, ohne Schritt-Datei (siehe [Plan](../plan.md#schritte)) |
 
 ## Siehe auch
