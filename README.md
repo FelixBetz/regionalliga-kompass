@@ -1,99 +1,67 @@
 # Regionalliga-Kompass
 
-Statische Webseite: Sie zeigt alle Teams der fünf Regionalligen einer Saison auf einer Karte und teilt sie per Algorithmus in Staffeln mit möglichst kurzen Reisewegen ein. Standard sind 4, wie im Kompassmodell.
+Wie könnte die Regionalliga nach der DFB-Reform (Kompassmodell, ab 2028/29) aussehen? Die Seite zeigt alle Teams
+einer Saison auf einer Karte und teilt sie per Algorithmus in Staffeln mit möglichst kurzen Reisewegen ein, statt
+nach Verbandsgrenzen. Sie vergleicht das Ergebnis mit den heutigen fünf Regionalligen.
 
-## Daten
+**Live:** <https://felixbetz.github.io/regionalliga-kompass/>
 
-Die Seite lädt die Daten live im Browser, ohne Server und ohne API-Key:
+- Karte mit allen Teams, heutige Verbandsgebiete gestreift, Staffeln des Algorithmus als Flächen
+- Kennzahlen: Ø Auswärtsfahrt, Ø km pro Saison, weiteste Fahrt, Auswärtsspiele; jeweils gegen heute
+- Zeitreise über die letzten bis zu zehn Saisons
+- Erklärvideo „So funktioniert's“ mit den echten Teams der gewählten Saison (Direktlink `#video`)
 
-| Was | Quelle |
+## Wo finde ich was
+
+```mermaid
+flowchart LR
+  R((README)) --> P[Plan und Fortschritt]
+  R --> A[Architektur]
+  R --> ADR[Entscheidungen]
+  R --> RB[Runbooks]
+  R --> C[Changelog]
+  P --> S[Erledigte Schritte]
+  A --> ADR
+  RB --> ADR
+```
+
+[Plan und Fortschritt](docs/plan.md) · [Architektur](docs/architektur.md) · [Entscheidungen](#entscheidungen-adrs) ·
+[Runbooks](#runbooks) · [Erledigte Schritte](docs/schritte/README.md) · [Changelog](CHANGELOG.md)
+
+## Aktueller Stand
+
+Siehe [Plan: Aktueller Stand](docs/plan.md#aktueller-stand).
+
+## Entscheidungen (ADRs)
+
+| Nr. | Entscheidung |
 |---|---|
-| Teams einer Saison | Wikipedia-API, Abschnitt „Teilnehmer“ der Seiten `Fußball-Regionalliga <Liga> <Saison>` |
-| Koordinaten | Wikidata-API: Heimspielstätte (P115), sonst Vereinssitz (P159) bzw. Ort (P131) |
-| Rückfall Koordinaten | Spielort-Karte („Positionskarte“) der Wikipedia-Saisonseite |
-| Karte | Leaflet + OpenStreetMap-Kacheln |
-| Verbandsgebiete | Bundesländer-Umrisse aus [deutschlandGeoJSON](https://github.com/isellsoap/deutschlandGeoJSON) über jsDelivr |
+| [0001](docs/adr/0001-statische-seite-auf-github-pages.md) | Statische Seite auf GitHub Pages, ohne Build und ohne Server |
+| [0002](docs/adr/0002-daten-aus-wikipedia-und-wikidata.md) | Daten aus Wikipedia und Wikidata, mit Schnappschüssen im Repo |
+| [0003](docs/adr/0003-einteilung-per-heuristik.md) | Einteilung per Heuristik nach Reise-km, nicht per KI |
+| [0004](docs/adr/0004-erklaervideo-als-canvas-animation.md) | Erklärvideo als Animation im Browser statt als Videodatei |
+| [0005](docs/adr/0005-verbandsgebiete-aus-bundeslaendern.md) | Heutige Verbandsgebiete aus Bundesländer-Umrissen |
 
-Reihenfolge beim Laden einer Saison: Browser-Cache (`localStorage`) → Schnappschuss `data/season-JJJJ.json` im Repo → live über die APIs.
-„Neu laden“ holt die gewählte Saison immer live. Ein Live-Abruf dauert beim ersten Mal etwa 30 Sekunden, weil Wikidata drosselt.
+Vorlage für neue Entscheidungen: [docs/adr/_vorlage.md](docs/adr/_vorlage.md)
 
-Schnappschüsse aktualisieren (z. B. nach dem Saisonwechsel im Sommer):
+## Runbooks
 
-```powershell
-node tools/build-snapshots.mjs
-```
+| Runbook | Wofür |
+|---|---|
+| [Arbeitsplatz](docs/runbooks/arbeitsplatz.md) | Werkzeuge einrichten, Seite lokal starten |
+| [Saisondaten](docs/runbooks/saisondaten.md) | Schnappschüsse in `data/` erneuern, z. B. nach dem Saisonwechsel |
+| [GitHub Pages](docs/runbooks/github-pages.md) | Veröffentlichung einrichten und prüfen |
+| [Release](docs/runbooks/release.md) | Version taggen und veröffentlichen |
 
-Optional mit Zeitraum: `node tools/build-snapshots.mjs 2020 2026`.
+Vorlage für neue Runbooks: [docs/runbooks/_vorlage.md](docs/runbooks/_vorlage.md)
 
-## Zeitreise
+## Lizenz und Quellen
 
-In der Leiste unter der Karte wählst du die letzten X Saisons (höchstens 10) und spielst sie mit ▶ nacheinander ab. Über den Regler oder die Saison-Beschriftungen springst du direkt zu einer Saison.
-Vor 2017/18 sind die Wikipedia-Saisonseiten anders aufgebaut, die Teamlisten deshalb teils lückenhaft. Diese Saisons lassen sich einzeln wählen, laufen aber nicht in der Zeitreise mit.
-Die Seite lädt zuerst alle Saisons des Zeitraums und spielt dann flüssig ab. Pro Saison wird die Algorithmus-Einteilung neu berechnet.
+Code unter [MIT](LICENSE). Daten von [Wikipedia](https://de.wikipedia.org) (CC BY-SA) und
+[Wikidata](https://www.wikidata.org) (CC0), Karte © [OpenStreetMap](https://www.openstreetmap.org/copyright)-Mitwirkende,
+Bundesländer-Umrisse aus [deutschlandGeoJSON](https://github.com/isellsoap/deutschlandGeoJSON) (Unlicense),
+Karten-Bibliothek [Leaflet](https://leafletjs.com) (BSD-2-Clause).
 
-- Teams, die gegenüber der Vorsaison neu sind, erscheinen mit schwarzem Rand.
-- Teams, die nicht mehr dabei sind (Auf- oder Abstieg), bleiben für eine Saison als rot gestrichelter Kreis stehen.
-- Die Kästchen „+20 neu“ und „−19 weg“ öffnen die Liste der Zu- und Abgänge; neue Teams sind in den Staffel-Karten fett.
+## Siehe auch
 
-## Aufbau der Oberfläche
-
-Alles ist auf einem Bildschirm sichtbar, ab etwa 1440 × 900 ohne Scrollen:
-- **Kopfleiste:** Saison, Ansicht (Algorithmus / Heute), Zahl der Staffeln, Neu laden, Info
-- **Karte:** Teams als Punkte, Staffeln als Flächen; Grundkarte OpenStreetMap in Graustufen. Gestrichelt (abschaltbar) die heutigen Verbandsgrenzen der fünf Regionalligen. Sie werden in `js/borders.js` aus Bundesländer-Umrissen ([deutschlandGeoJSON](https://github.com/isellsoap/deutschlandGeoJSON), über jsDelivr) zusammengesetzt.
-- **Zeitreise-Leiste** unter der Karte
-- **Seitenleiste:** vier Kennzahlen (groß: Algorithmus, klein: heute mit Abweichung) und alle Staffeln mit ihren Teams
-
-Liegt ein Marker falsch (z. B. eine zweite Mannschaft, die nicht im Profistadion spielt), kann man ihn verschieben. Die Korrektur bleibt im Browser gespeichert.
-
-## Algorithmus (`js/algo.js`)
-
-Ziel ist die minimale Summe der Luftlinien-Entfernungen zwischen allen Teams derselben Staffel. Das entspricht den Reisekilometern einer Saison, weil jedes Team einmal zu jedem Gegner fährt.
-
-1. **Start:** k-means++-Zentren, danach k-means mit Kapazitätsgrenze. Die Staffelgrößen unterscheiden sich höchstens um 1.
-2. **Verbesserung:** Zwei Teams aus verschiedenen Staffeln werden getauscht, solange das die Gesamtstrecke senkt (lokale Suche).
-3. **Viele Durchläufe:** 60 zufällige Starts, der beste gewinnt. Das Ergebnis ist deterministisch (fester Seed).
-4. **Namen:** Bei 4 Staffeln werden die Schwerpunkte Nord/Ost/Süd/West zugeordnet (beste Zuordnung über alle Permutationen).
-
-### Erklärvideo
-
-Der Button „So funktioniert's“ öffnet ein animiertes Video von etwa 70 Sekunden, mit Kapiteln und Untertiteln.
-Es zeigt mit den Teams der gewählten Saison, was der Algorithmus tatsächlich rechnet. Dafür zeichnet `partition(…, { trace: true })` die Zwischenschritte auf:
-Startpunkte, Zuordnung mit Platzgrenze, wandernde Mittelpunkte, jeden einzelnen Tausch mit der Ersparnis, alle 60 Durchläufe und das benannte Ergebnis.
-
-- Leertaste: Play/Pause, Esc: schließen, Klick auf ein Kapitel: dorthin springen
-- Direktlink: `…/#video` öffnet das Video, `…/#video=40` springt an Sekunde 40
-
-Mit einer Laufzeit von unter einer Sekunde für rund 90 Teams kann alles live im Browser laufen.
-
-Die Lösung ist ein sehr gutes lokales Optimum. Ein Beweis, dass es das globale Optimum ist, ist das nicht.
-
-## Lokal starten
-
-ES-Module brauchen einen Webserver (`file://` funktioniert nicht):
-
-```powershell
-python -m http.server 8000
-```
-
-Dann <http://localhost:8000> öffnen.
-
-## Auf GitHub Pages veröffentlichen
-
-Die Seite ist rein statisch: kein Build-Schritt, keine Abhängigkeiten. Alle Pfade sind relativ, sie läuft also auch unter `https://<benutzer>.github.io/<repo>/`.
-`.nojekyll` sorgt dafür, dass GitHub die Dateien unverändert ausliefert.
-
-1. Auf GitHub ein neues, **leeres** Repository anlegen, z. B. `regionalliga-kompass` (ohne README, .gitignore oder Lizenz).
-2. Im Projektordner hochladen:
-
-   ```powershell
-   git remote add origin https://github.com/<benutzer>/regionalliga-kompass.git
-   git push -u origin main
-   ```
-
-3. Im Repository unter **Settings → Pages** als Quelle **Deploy from a branch** wählen, Branch `main`, Ordner `/ (root)`, speichern.
-4. Nach ein bis zwei Minuten ist die Seite unter `https://<benutzer>.github.io/regionalliga-kompass/` erreichbar.
-
-Änderungen später einfach committen und pushen, Pages aktualisiert sich dann von selbst.
-Schnappschüsse für eine neue Saison: `node tools/build-snapshots.mjs`, danach `data/` committen und pushen.
-
-Externe Dienste, die die Seite im Browser nutzt: unpkg (Leaflet), OpenStreetMap-Kacheln, jsDelivr (Bundesländer-Umrisse) sowie Wikipedia und Wikidata (nur bei „Neu laden“ oder fehlendem Schnappschuss).
+[Plan](docs/plan.md) · [Architektur](docs/architektur.md) · [Changelog](CHANGELOG.md)
