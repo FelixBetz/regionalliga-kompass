@@ -1,0 +1,13 @@
+# Line endings: LF in the repo and in the working tree, CRLF only for Windows scripts.
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Git hooks run in sh and need LF.
+.githooks/* text eol=lf
+
+*.png binary
+*.jpg binary
+*.ico binary
+*.webm binary

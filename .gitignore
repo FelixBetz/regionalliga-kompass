@@ -1,5 +1,8 @@
-# Lokale Werkzeug-Einstellungen
+# Local tool settings
 .claude/
 node_modules/
+.env
+.vscode/
+.idea/
 .DS_Store
 Thumbs.db

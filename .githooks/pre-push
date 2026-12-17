@@ -1,0 +1,6 @@
+#!/bin/sh
+# All checks before every push: generators, format, lint, tests, build (dev_scripts/check.ps1).
+# It checks the working tree, so uncommitted changes are part of the check.
+# Set up once per clone: git config core.hooksPath .githooks
+# Skip once: git push --no-verify
+exec powershell.exe -NoProfile -ExecutionPolicy Bypass -File dev_scripts/check.ps1
