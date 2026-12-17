@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Regionalliga-Kompass</title>
+  <meta name="description" content="Alle Regionalliga-Teams auf einer Karte und eine algorithmische Einteilung in vier Staffeln nach Reisewegen.">
+  <meta property="og:title" content="Regionalliga-Kompass">
+  <meta property="og:description" content="Alle Regionalliga-Teams auf einer Karte und eine algorithmische Einteilung in vier Staffeln nach Reisewegen.">
+  <meta property="og:type" content="website">
+  <meta name="theme-color" content="#f4f4f2">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 4l2.5 8L12 20l-2.5-8z" fill="currentColor"/></svg>
+      </span>
+      <div>
+        <h1>Regionalliga-Kompass</h1>
+        <p>Teams nach Reiseweg statt nach Verband einteilen</p>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button id="explain" type="button" class="btn video" title="Animiertes Erklärvideo zum Algorithmus">
+        <svg viewBox="0 0 24 24" width="14" height="14"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>
+        So funktioniert's
+      </button>
+
+      <label class="field">
+        <span>Saison</span>
+        <select id="season"></select>
+      </label>
+
+      <div class="field" role="radiogroup" aria-label="Ansicht">
+        <span>Ansicht</span>
+        <div class="segmented">
+          <label><input type="radio" name="view" value="kompass" checked><span>Algorithmus</span></label>
+          <label><input type="radio" name="view" value="ist"><span>Heute</span></label>
+        </div>
+      </div>
+
+      <label class="field">
+        <span>Staffeln</span>
+        <input id="k" type="number" min="2" max="8" value="4">
+      </label>
+
+
+      <button id="reload" type="button" class="btn icon" title="Gewählte Saison neu von Wikipedia/Wikidata laden" aria-label="Neu laden">
+        <svg viewBox="0 0 24 24" width="16" height="16"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+
+      <details class="pop right">
+        <summary class="btn icon" aria-label="Info">
+          <svg viewBox="0 0 24 24" width="16" height="16"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 11v6M12 7.5v.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </summary>
+        <div class="pop-panel">
+          <h3>So funktioniert's</h3>
+          <p>Der Algorithmus teilt die Teams in gleich große Staffeln ein. Dabei sucht er die Einteilung mit der kürzesten Summe aller Luftlinien zwischen Teams derselben Staffel.</p>
+          <p>Reise-km pro Saison: Jedes Team fährt einmal zu jedem Gegner, hin und zurück.</p>
+          <p>Marker lassen sich verschieben, wenn eine Spielstätte falsch liegt. In der Ansicht „Algorithmus“ nimmt ein Klick auf ein Team es aus der Berechnung.</p>
+          <p class="muted">Daten: <a href="https://de.wikipedia.org" target="_blank" rel="noopener">Wikipedia</a> (CC BY-SA),
+            <a href="https://www.wikidata.org" target="_blank" rel="noopener">Wikidata</a> (CC0). Karte: © OpenStreetMap-Mitwirkende.</p>
+          <button id="reset-coords" type="button" class="btn">Marker-Korrekturen zurücksetzen</button>
+        </div>
+      </details>
+    </div>
+  </header>
+
+  <div class="mapwrap">
+    <div id="map" aria-label="Karte der Regionalliga-Teams"></div>
+    <div class="map-overlay">
+      <div class="season-badge"><span class="muted">Saison</span> <strong id="scrub-now">–</strong></div>
+      <p id="status" class="status" role="status"></p>
+    </div>
+    <div class="map-key">
+      <span aria-hidden="true"><i class="key new"></i>neu</span>
+      <span aria-hidden="true"><i class="key ghost"></i>nicht mehr dabei</span>
+      <label title="Grenzen der fünf heutigen Regionalligen (Nord, Nordost, West, Südwest, Bayern)">
+        <input type="checkbox" id="borders-toggle" checked><i class="key border"></i>heutige Verbände</label>
+    </div>
+  </div>
+
+  <section class="player" aria-label="Zeitreise">
+    <button id="play" type="button" class="play" aria-pressed="false" aria-label="Abspielen">
+      <svg class="i-play" viewBox="0 0 24 24" width="18" height="18"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>
+      <svg class="i-pause" viewBox="0 0 24 24" width="18" height="18"><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/></svg>
+    </button>
+    <div class="player-opts">
+      <label>letzte <input id="span" type="number" min="2" max="10" value="10"> Saisons</label>
+      <select id="speed" aria-label="Tempo">
+        <option value="3500">langsam</option>
+        <option value="2000" selected>normal</option>
+        <option value="900">schnell</option>
+      </select>
+    </div>
+    <div class="track">
+      <input id="scrub" type="range" step="1" aria-label="Saison wählen">
+      <div id="ticks" class="ticks"></div>
+    </div>
+    <div id="changes" class="changes" aria-live="polite"></div>
+  </section>
+
+  <aside class="side">
+    <div id="compare" class="kpis"></div>
+    <div class="side-head">
+      <h2 id="groups-title">Staffeln</h2>
+      <span id="sizes" class="muted"></span>
+    </div>
+    <div id="groups" class="groups"></div>
+  </aside>
+
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
