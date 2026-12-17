@@ -94,6 +94,37 @@ export async function fetchLeagueTeams(league, year) {
   return { teams, places: parseLocationMap(w) };
 }
 
+// Teams of the first final table ({{Fußballtabelle/Zeile|...|Verein=[[Club]]}}); later tables
+// on the page (home, away) are skipped.
+export function parseTableTeams(wikitext) {
+  const start = wikitext.indexOf('{{Fußballtabelle/Kopf');
+  if (start < 0) return [];
+  const rest = wikitext.slice(start + 1);
+  const next = rest.indexOf('{{Fußballtabelle/Kopf');
+  const table = next < 0 ? rest : rest.slice(0, next);
+  const out = [];
+  // The club is the first article link after "Verein=" (a logo or italics may come before it).
+  for (const m of table.matchAll(/\|\s*Verein\s*=([^\n]*)/g)) {
+    const link = articleLinks(m[1])[0];
+    if (!link) continue;
+    const title = link[1].split('#')[0].trim();
+    out.push({ name: cleanName(link[2] || title), title });
+  }
+  return out;
+}
+
+const THIRD_LEAGUE = year => `3. Fußball-Liga ${seasonLabel(year)}`;
+
+// Teams of the 3. Liga in a season, from its final (or current) table.
+export async function fetchThirdLeague(year) {
+  const page = THIRD_LEAGUE(year);
+  const d = await api(WP, { action: 'parse', page, prop: 'wikitext', formatversion: 2, redirects: 1 });
+  if (d.error) throw new Error(`Wikipedia-Seite „${page}“ nicht gefunden`);
+  const teams = parseTableTeams(d.parse.wikitext);
+  if (!teams.length) throw new Error(`„${page}“: keine Tabelle gefunden`);
+  return teams;
+}
+
 function section(wikitext, heading) {
   const m = wikitext.match(new RegExp(`^==\\s*${heading}\\s*==\\s*$`, 'm'));
   if (!m) return '';
@@ -301,5 +332,12 @@ export async function loadSeason(year, onProgress = () => {}) {
     } catch { /* stays without a position */ }
   }
   rememberCoords(teams);
-  return { year, teams, warnings, loadedAt: new Date().toISOString() };
+
+  // Needed only to tell promoted from relegated teams; without it the page shows the changes without direction.
+  let thirdLeague = null;
+  try {
+    onProgress(`3. Liga ${seasonLabel(year)} wird von Wikipedia geladen …`);
+    thirdLeague = await fetchThirdLeague(year);
+  } catch { /* direction stays unknown */ }
+  return { year, teams, thirdLeague, warnings, loadedAt: new Date().toISOString() };
 }

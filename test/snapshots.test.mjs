@@ -35,5 +35,7 @@ for (const file of files) {
       assert.ok(placed / d.teams.length >= 0.95, `only ${placed} of ${d.teams.length} placed`);
       assert.deepEqual(new Set(d.teams.map(t => t.league)), keys);
     }
+    // The 3. Liga has 20 teams in every season since 2008/09.
+    assert.equal(d.thirdLeague?.length, 20, '3. Liga list missing or incomplete');
   });
 }
