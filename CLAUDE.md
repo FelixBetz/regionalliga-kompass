@@ -21,6 +21,7 @@ Alle Prüfungen: `powershell -NoProfile -ExecutionPolicy Bypass -File dev_script
 node --test --test-name-pattern="partition"   # einzelne Tests
 python -m http.server 8000                     # lokal starten, dann http://localhost:8000
 node tools/build-snapshots.mjs                 # Saison-Schnappschüsse in data/ neu erzeugen (dauert Minuten)
+node tools/prove-splits.mjs --limit 1800       # Beweise nach data/proofs.json (bis 30 min je Saison und k)
 ```
 
 ## Zielsystem
@@ -37,9 +38,11 @@ Keines. Die Seite läuft im Browser; Claude prüft sie lokal mit `python -m http
 
 - `index.html`, `style.css`: Oberfläche.
 - `js/data.js`: Teams und Koordinaten aus Wikipedia und Wikidata; `js/algo.js`: Einteilung in Staffeln;
-  `js/app.js`: Karte, Zeitreise, Seitenleiste; `js/explainer.js`: Erklärvideo; `js/borders.js`: heutige
-  Verbandsgebiete.
-- `data/`: Schnappschüsse je Saison, erzeugt von `tools/build-snapshots.mjs`; nie von Hand ändern.
+  `js/app.js`: Karte, Zeitreise, Seitenleiste; `js/explainer.js`: Erklärvideo; `js/video.js`: Abspieler und
+  Zeichnen der Videos; `js/proofs.js`: Beweis-Ansicht und -Video; `js/borders.js`: heutige Verbandsgebiete;
+  `js/changes.js`: Auf- und Absteiger; `js/bound.js`: Beweis der Einteilung (ADR 0006).
+- `data/`: Schnappschüsse je Saison, erzeugt von `tools/build-snapshots.mjs`, und `data/proofs.json`, erzeugt von
+  `tools/prove-splits.mjs`; nie von Hand ändern.
 - `test/`: Tests mit `node --test`.
 
 ## Repository

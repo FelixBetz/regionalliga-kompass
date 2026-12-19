@@ -1,8 +1,10 @@
 import { LEAGUES, FIRST_SEASON, seasonLabel, loadSeason, rememberCoords } from './data.js';
 import { partition, stats, compassNames, convexHull, capacities } from './algo.js';
 import { openExplainer } from './explainer.js';
+import { openProofs, openProofVideo, proofHash } from './proofs.js';
 import { seasonChanges } from './changes.js';
 import { loadRegionBorders } from './borders.js';
+import { proofText, splitCost, splitKey } from './bound.js';
 
 const PALETTE = ['#1f4fd1', '#d1392b', '#13875a', '#d58a00', '#7a3fd1', '#0e8fa8', '#c2357a', '#5b5b55'];
 const LEAGUE_COLOR = { nord: PALETTE[0], nordost: PALETTE[3], west: PALETTE[1], suedwest: PALETTE[2], bayern: PALETTE[4] };
@@ -182,14 +184,26 @@ async function load(year, { force = false, fit = true } = {}) {
 }
 
 // Teams with current coordinates (including the user's corrections)
-function placedTeams() {
-  return state.data.teams.map(t => {
+function placedTeams(data = state.data) {
+  return data.teams.map(t => {
     const o = state.overrides[t.name];
     return o ? { ...t, lat: o.lat, lon: o.lon, manual: true } : t;
   });
 }
 
 // ---------- Computation ----------
+// Teams the algorithm splits: placed and not excluded by the user
+const poolOf = located => located.filter(t => !state.excluded.has(t.name));
+
+// The split takes about a second. Splits already computed are remembered, so time travel and
+// switching back and forth show them at once.
+const splitMemo = new Map();
+function splitFor(pool, k) {
+  const key = `${k}|${pool.map(t => `${t.name}@${t.lat.toFixed(5)},${t.lon.toFixed(5)}`).join(';')}`;
+  if (!splitMemo.has(key)) splitMemo.set(key, partition(pool, { k }).assign);
+  return splitMemo.get(key);
+}
+
 function recompute({ fit = false } = {}) {
   if (!state.data) return;
   const all = placedTeams();
@@ -203,9 +217,9 @@ function recompute({ fit = false } = {}) {
   ist.colors = LEAGUES.map(l => LEAGUE_COLOR[l.key]);
 
   // Algorithm
-  const pool = located.filter(t => !state.excluded.has(t.name));
+  const pool = poolOf(located);
   const k = Math.min(state.k, Math.max(1, pool.length));
-  const { assign } = partition(pool, { k });
+  const assign = splitFor(pool, k);
   const algo = stats(pool, assign, k);
   algo.names = compassNames(algo.groups);
   algo.colors = groupColors(algo.names);
@@ -214,9 +228,48 @@ function recompute({ fit = false } = {}) {
     .sort((a, b) => (algo.groups[b].centroid?.lat ?? 0) - (algo.groups[a].centroid?.lat ?? 0));
   ist.order = LEAGUES.map((_, i) => i);
 
-  state.result = { all, located, missing, pool, assign, ist, algo, k };
+  state.result = { all, located, missing, pool, assign, ist, algo, k, key: splitKey(pool, k), cost: splitCost(pool, assign) };
   $('#sizes').textContent = pool.length ? `je ${[...new Set(capacities(pool.length, k))].join('–')} Teams (${pool.length} gesamt)` : '';
   render({ fit });
+}
+
+// Proofs computed ahead by tools/prove-splits.mjs (data/proofs.json). They hold only for exactly the teams
+// and positions they were computed for, so a moved or excluded team hides them.
+let proofs = {};
+const proofsReady = fetch('data/proofs.json').then(r => (r.ok ? r.json() : {})).catch(() => ({})).then(p => {
+  proofs = p;
+  if (state.result) renderProof();
+});
+
+// What the proof video needs, if the proof belongs to the split on the page; else null.
+function proofVideo() {
+  const r = state.result;
+  const entry = proofs[state.data.year]?.[r.k];
+  if (!entry || entry.key !== r.key || r.cost > entry.cost + 0.001) return null;
+  return { teams: r.pool, assign: r.assign, k: r.k, colors: r.algo.colors, entry };
+}
+
+function showProofs() {
+  if (!state.result) return;
+  setPlaying(false);
+  openProofs({ proofs, year: state.data.year, k: state.result.k, seasonLabel, video: proofVideo() });
+}
+
+function showProofVideo(startAt = 0) {
+  const video = state.result && proofVideo();
+  if (!video) return showProofs();
+  setPlaying(false);
+  openProofVideo({ ...video, season: seasonLabel(state.data.year), startAt });
+}
+
+// Only in the view of the computed leagues: today's leagues are not what was proven.
+function renderProof() {
+  const el = $('#proof');
+  const r = state.result;
+  const p = state.view === 'kompass' ? proofText(proofs[state.data.year]?.[r.k], r.key, r.cost) : null;
+  el.classList.toggle('ok', !!p?.ok);
+  el.textContent = p ? p.text : '';
+  el.title = p ? `${p.title} Klicken für Details und ein Video zum Beweis.` : '';
 }
 
 // Colours stay fixed per compass direction (with 4 leagues), otherwise by index
@@ -322,6 +375,7 @@ function render({ fit }) {
   renderChanges();
   renderCompare();
   renderGroups(view, teams, isAlgo);
+  renderProof();
   renderStatus();
 }
 
@@ -410,6 +464,15 @@ async function play() {
   }
   if (!available.length) { setPlaying(false); setStatus('Keine Saison im Zeitraum verfügbar.', true); return; }
 
+  // Compute the splits ahead as well; a short pause after each season keeps the page responsive.
+  for (const [i, y] of available.entries()) {
+    setStatus(`Zeitreise: Staffeln für ${seasonLabel(y)} werden berechnet (${i + 1}/${available.length}) …`);
+    await new Promise(r => setTimeout(r, 0));
+    if (token !== anim.token) return;
+    const pool = poolOf(placedTeams(memo.get(y)).filter(t => Number.isFinite(t.lat)));
+    if (pool.length) splitFor(pool, Math.min(state.k, pool.length));
+  }
+
   // Fit the map once to all teams of all seasons
   const pts = available.flatMap(y => memo.get(y).teams.filter(t => Number.isFinite(t.lat)).map(t => [t.lat, t.lon]));
   map.fitBounds(L.latLngBounds(pts), { padding: [30, 30] });
@@ -474,6 +537,7 @@ function renderGroups(view, teams, isAlgo) {
   $('#groups').innerHTML = html + (excluded.length ? `
     <div class="excluded-box">Nicht berücksichtigt (klicken zum Zurückholen):
       ${excluded.map(n => `<span data-restore="${escapeAttr(n)}"><button type="button">${escapeHtml(n)}</button></span>`).join(', ')}
+      ${excluded.length > 1 ? '<button type="button" class="restore-all" data-restore-all>Alle zurückholen</button>' : ''}
     </div>` : '');
 }
 
@@ -525,7 +589,17 @@ function initControls() {
     recompute();
   });
 
+  const restoreAll = () => {
+    state.excluded.clear();
+    store.set('rlk:excluded', []);
+    recompute();
+  };
+  $('#reset-excluded').addEventListener('click', restoreAll);
+  $('#show-proofs').addEventListener('click', showProofs);
+  $('#proof').addEventListener('click', showProofs);
+
   $('#groups').addEventListener('click', e => {
+    if (e.target.closest('[data-restore-all]')) { restoreAll(); return; }
     const restore = e.target.closest('[data-restore]');
     if (restore) {
       state.excluded.delete(restore.dataset.restore);
@@ -572,4 +646,6 @@ const escapeAttr = escapeHtml;
 load(initControls()).then(ok => {
   const m = location.hash.match(/^#video(?:=(\d+(?:\.\d+)?))?$/);
   if (ok && m) showExplainer(m[1] ? +m[1] : 0);
+  const pm = proofHash(location.hash);
+  if (ok && pm) proofsReady.then(() => (pm.video ? showProofVideo(pm.startAt) : showProofs()));
 });

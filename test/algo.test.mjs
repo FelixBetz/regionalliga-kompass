@@ -1,6 +1,7 @@
 // Tests for the league split (js/algo.js). Run: node --test test/
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   haversine, capacities, partition, stats, compassNames, convexHull,
 } from '../js/algo.js';
@@ -110,3 +111,28 @@ function popcount(x) {
   for (; x; x &= x - 1) c++;
   return c;
 }
+
+// Real seasons where plain swapping with 60 starts stopped 0.4 to 1 % above the best split known.
+// The best known costs come from long searches with many seeds (2026-12-17); teams in test/fixtures/.
+const BEST_KNOWN = [
+  { year: 2025, k: 4, cost: 141358.9480853439 },
+  { year: 2022, k: 6, cost: 76195.46188229452 },
+  { year: 2019, k: 5, cost: 92446.05473681793 },
+];
+for (const { year, k, cost: best } of BEST_KNOWN) {
+  test(`partition finds the best known split for ${year} with k=${k}`, () => {
+    const teams = JSON.parse(readFileSync(new URL(`fixtures/teams-${year}.json`, import.meta.url), 'utf8'));
+    const got = cost(teams, partition(teams, { k }).assign);
+    assert.ok(got <= best * (1 + 1e-9), `${got.toFixed(1)} km is ${((got / best - 1) * 100).toFixed(2)} % above ${best.toFixed(1)}`);
+  });
+}
+
+test('the trace records every improvement the shaking found in the best run', () => {
+  const teams = JSON.parse(readFileSync(new URL('fixtures/teams-2025.json', import.meta.url), 'utf8'));
+  const res = partition(teams, { k: 4, trace: true });
+  const run = res.trace.runs[res.trace.best];
+  const costs = [run.costBeforeShake, ...run.shakeSteps.map(s => s.cost)];
+  for (let i = 1; i < costs.length; i++) assert.ok(costs[i] < costs[i - 1], `step ${i} does not improve`);
+  assert.ok(Math.abs(costs.at(-1) - run.cost) < 1e-6);
+  assert.ok(Math.abs(run.cost - cost(teams, res.assign)) < 1e-6);
+});

@@ -36,8 +36,14 @@ nur mit echten Entfernungen.
 - Das Ergebnis ist ein sehr gutes lokales Optimum, kein bewiesenes globales. Gemessen am 2026-12-17 mit 10 bis 20
   anderen Seeds: für 2026/27, 2024/25 und 2022/23 findet Seed 42 die beste bekannte Einteilung, für 2025/26 liegt er
   0,7 % und für 2023/24 0,3 % darüber. 300 statt 60 Durchläufe beheben das nicht zuverlässig.
-- Verbesserung (Iterated Local Search) und ein Vergleich mit dem exakten Optimum stehen als Vorschlag im
-  [Plan](../plan.md).
+- ~~Verbesserung (Iterated Local Search) und ein Vergleich mit dem exakten Optimum stehen als Vorschlag im
+  [Plan](../plan.md).~~
+- Nachtrag 2026-12-17 (S8): Die Heuristik schüttelt jetzt jeden Durchlauf (Iterated Local Search) und trifft damit in
+  allen 40 gemessenen Fällen (2017/18 bis 2026/27, 3 bis 6 Staffeln) die beste bekannte Einteilung; Rechenzeit etwa
+  eine Sekunde. Die Entscheidung selbst bleibt: Heuristik im Browser, kein exakter Solver
+  ([S8](../schritte/s8-algorithmus-verbessern.md)).
+- Nachtrag 2026-12-18 (S9): Ob die Einteilung der Heuristik die kürzeste ist, rechnet jetzt ein eigenes Verfahren
+  vorab nach; die Einteilung im Browser bleibt bei der Heuristik ([ADR 0006](0006-beweis-mit-eigener-untergrenze.md)).
 - Bei 4 Staffeln heißen die Staffeln Nord, Ost, Süd, West (beste Zuordnung der Schwerpunkte über alle Permutationen),
   sonst nach acht Himmelsrichtungen.
 

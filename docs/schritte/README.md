@@ -8,6 +8,8 @@ abgeschlossen und die Datei wird danach nicht mehr geändert. Sie hält fest, wa
 
 | Schritt | Abgeschlossen |
 |---|---|
+| [S9 Beweis der Einteilung](s9-beweis.md) | 2026-12-19 |
+| [S8 Algorithmus verbessern](s8-algorithmus-verbessern.md) | 2026-12-19 |
 | [S7 Auf- und Absteiger](s7-auf-und-absteiger.md) | 2026-12-17 |
 | S1 bis S6 | 2026-12-17, vor dem Projektaufbau, ohne Schritt-Datei (siehe [Plan](../plan.md#schritte)) |
 

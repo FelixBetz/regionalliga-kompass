@@ -8,7 +8,10 @@
 // 1. Start: k-means with a capacity limit (league sizes differ by at most 1).
 // 2. Local search: swap two teams of different leagues as long as that
 //    shortens the total distance.
-// 3. Many runs with random start centres; the best one wins.
+// 3. Shake (iterated local search): swap a few teams with near neighbours from
+//    other leagues, run the local search again and keep the result if it is not
+//    worse. This escapes splits where no single swap helps any more.
+// 4. Many runs with random start centres; the best one wins.
 
 const R = 6371;
 const RAD = Math.PI / 180;
@@ -126,25 +129,64 @@ function weightedCost(W, assign, n) {
   return c;
 }
 
+// For every team the other teams, nearest first.
+function neighbours(D, n) {
+  return Array.from({ length: n }, (_, i) => {
+    const others = [];
+    for (let j = 0; j < n; j++) if (j !== i) others.push(j);
+    return others.sort((a, b) => D[i * n + a] - D[i * n + b]);
+  });
+}
+
+// Shakes the split `shakes` times: each time `kick` teams swap with one of their `near` nearest
+// teams from another league, then the local search runs again. A result that is not worse
+// replaces the current split (equal ones too, so the search can drift across plateaus).
+function shake(D, nb, assign, n, k, rand, { shakes, kick, near }, tr = null) {
+  let cur = assign, curCost = weightedCost(D, cur, n);
+  if (tr) { tr.costBeforeShake = curCost; tr.shakeSteps = []; }
+  for (let s = 0; s < shakes; s++) {
+    const a = Int32Array.from(cur);
+    for (let m = 0; m < kick; m++) {
+      const i = Math.floor(rand() * n);
+      const cand = [];
+      for (const j of nb[i]) { if (a[j] !== a[i]) cand.push(j); if (cand.length === near) break; }
+      if (!cand.length) continue;
+      const j = cand[Math.floor(rand() * cand.length)];
+      const g = a[i]; a[i] = a[j]; a[j] = g;
+    }
+    localSearch(D, a, n, k);
+    const c = weightedCost(D, a, n);
+    if (c <= curCost + 1e-6) {
+      if (tr && c < curCost - 1e-6) tr.shakeSteps.push({ assign: Int32Array.from(a), cost: c });
+      cur = a; curCost = c;
+    }
+  }
+  return { assign: cur, cost: curCost };
+}
+
 /**
  * @param teams  [{lat, lon, ...}]
- * @param opts   { k, restarts, seed, trace }
+ * @param opts   { k, restarts, shakes, kick, near, seed, trace }
  * @returns      { assign: Int32Array, k, trace? }
  *               trace (only with trace: true): intermediate steps of every run, for the explainer video
+ *
+ * The defaults find the best split known for every season since 2017/18 with 3 to 6 leagues
+ * (measured 2026-12-17) in about a second.
  */
-export function partition(teams, { k = 4, restarts = 60, seed = 42, trace = false } = {}) {
+export function partition(teams, { k = 4, restarts = 60, shakes = 15, kick = 3, near = 8, seed = 42, trace = false } = {}) {
   const n = teams.length;
   if (n < k) return { assign: Int32Array.from(teams, (_, i) => i), k };
   const D = distanceMatrix(teams);
   const caps = capacities(n, k);
+  const nb = neighbours(D, n);
   const rand = mulberry32(seed);
   let best = null, bestCost = Infinity, bestRun = 0;
   const runs = [];
   for (let r = 0; r < restarts; r++) {
     const tr = trace ? {} : null;
-    const assign = initBalanced(teams, D, k, caps, rand, tr);
-    localSearch(D, assign, n, k, tr);
-    const cost = weightedCost(D, assign, n);
+    const start = initBalanced(teams, D, k, caps, rand, tr);
+    localSearch(D, start, n, k, tr);
+    const { assign, cost } = shake(D, nb, start, n, k, rand, { shakes, kick, near }, tr);
     if (tr) { tr.cost = cost; runs.push(tr); }
     if (cost < bestCost - 1e-6) { bestCost = cost; best = assign; bestRun = r; }
   }

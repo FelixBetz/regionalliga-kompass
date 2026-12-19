@@ -9,6 +9,8 @@ nach Verbandsgrenzen. Sie vergleicht das Ergebnis mit den heutigen fünf Regiona
 - Karte mit allen Teams, heutige Verbandsgebiete gestreift, Staffeln des Algorithmus als Flächen
 - Kennzahlen: Ø Auswärtsfahrt, Ø km pro Saison, weiteste Fahrt, Auswärtsspiele; jeweils gegen heute
 - Zeitreise über die letzten bis zu zehn Saisons
+- Vorab gerechnete Beweise: je Saison „kürzeste mögliche Einteilung“ oder „höchstens x % länger“, mit Übersicht
+  (Direktlink `#beweise`) und einem Video, wie bewiesen wird (`#beweisvideo`)
 - Erklärvideo „So funktioniert's“ mit den echten Teams der gewählten Saison (Direktlink `#video`)
 
 ## Wo finde ich was
@@ -41,6 +43,7 @@ Siehe [Plan: Aktueller Stand](docs/plan.md#aktueller-stand).
 | [0003](docs/adr/0003-einteilung-per-heuristik.md) | Einteilung per Heuristik nach Reise-km, nicht per KI |
 | [0004](docs/adr/0004-erklaervideo-als-canvas-animation.md) | Erklärvideo als Animation im Browser statt als Videodatei |
 | [0005](docs/adr/0005-verbandsgebiete-aus-bundeslaendern.md) | Heutige Verbandsgebiete aus Bundesländer-Umrissen |
+| [0006](docs/adr/0006-beweis-mit-eigener-untergrenze.md) | Beweis der Einteilung mit eigener Untergrenze, vorab berechnet |
 
 Vorlage für neue Entscheidungen: [docs/adr/_vorlage.md](docs/adr/_vorlage.md)
 
@@ -50,6 +53,7 @@ Vorlage für neue Entscheidungen: [docs/adr/_vorlage.md](docs/adr/_vorlage.md)
 |---|---|
 | [Arbeitsplatz](docs/runbooks/arbeitsplatz.md) | Werkzeuge einrichten, Seite lokal starten |
 | [Saisondaten](docs/runbooks/saisondaten.md) | Schnappschüsse in `data/` erneuern, z. B. nach dem Saisonwechsel |
+| [Beweise](docs/runbooks/beweise.md) | Vorab rechnen, ob die Einteilungen die kürzesten sind (`data/proofs.json`) |
 | [GitHub Pages](docs/runbooks/github-pages.md) | Veröffentlichung einrichten und prüfen |
 | [Release](docs/runbooks/release.md) | Version taggen und veröffentlichen |
 

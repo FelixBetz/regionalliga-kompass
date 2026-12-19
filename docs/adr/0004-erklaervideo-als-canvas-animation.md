@@ -29,6 +29,11 @@ wurde wieder entfernt (2026-12-17).
 - Das Video zeigt immer genau die Einteilung, die auch die Karte zeigt.
 - Direktlink zum Teilen: `#video` öffnet es, `#video=40` springt an Sekunde 40.
 - Ändert sich der Algorithmus, muss das Video mitgezogen werden (Kapitel und Texte in `buildScenes`).
+- Nachtrag 2026-12-17 (S8): neues Kapitel „Schütteln“, jetzt neun Kapitel und etwa 84 Sekunden; die Texte kommen
+  ohne Fachbegriffe aus ([S8](../schritte/s8-algorithmus-verbessern.md)).
+- Nachtrag 2026-12-18 (S9): Ein zweites Video nach demselben Prinzip zeigt den Beweis (`js/proofs.js`, Direktlink
+  `#beweisvideo`). Abspieler und Zeichenhilfen liegen dafür gemeinsam in `js/video.js`; ein Test zeichnet jede Szene
+  beider Videos ([S9](../schritte/s9-beweis.md)).
 
 ## Siehe auch
 

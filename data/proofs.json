@@ -1,0 +1,102 @@
+{
+ "2025": {
+  "3": {
+   "key": "56afb07f",
+   "teams": 90,
+   "cost": 231006.48,
+   "lower": 231006.48,
+   "gap": 0,
+   "proven": true,
+   "improved": false,
+   "nodes": 22,
+   "seconds": 50,
+   "limit": 60
+  },
+  "4": {
+   "key": "92c60e78",
+   "teams": 90,
+   "cost": 141358.948,
+   "lower": 141358.948,
+   "gap": 0,
+   "proven": true,
+   "improved": false,
+   "nodes": 1,
+   "seconds": 8,
+   "limit": 120
+  },
+  "5": {
+   "key": "27c4cd01",
+   "teams": 90,
+   "cost": 96196.312,
+   "lower": 96196.312,
+   "gap": 0,
+   "proven": true,
+   "improved": false,
+   "nodes": 129,
+   "seconds": 835,
+   "limit": 1800
+  },
+  "6": {
+   "key": "dc277dea",
+   "teams": 90,
+   "cost": 75225.638,
+   "lower": 72713.324,
+   "gap": 0.034551,
+   "proven": false,
+   "improved": false,
+   "nodes": 231,
+   "seconds": 12946,
+   "limit": 10800
+  }
+ },
+ "2026": {
+  "3": {
+   "key": "5b8b12ad",
+   "teams": 91,
+   "cost": 234151.984,
+   "lower": 234151.984,
+   "gap": 0,
+   "proven": true,
+   "improved": false,
+   "nodes": 19,
+   "seconds": 73,
+   "limit": 10800
+  },
+  "4": {
+   "key": "4e0ac77a",
+   "teams": 91,
+   "cost": 143422.254,
+   "lower": 143422.254,
+   "gap": 0,
+   "proven": true,
+   "improved": false,
+   "nodes": 71,
+   "seconds": 408,
+   "limit": 1800
+  },
+  "5": {
+   "key": "d2368263",
+   "teams": 91,
+   "cost": 93694.154,
+   "lower": 93694.154,
+   "gap": 0,
+   "proven": true,
+   "improved": false,
+   "nodes": 70,
+   "seconds": 429,
+   "limit": 1800
+  },
+  "6": {
+   "key": "babbba60",
+   "teams": 91,
+   "cost": 73505.316,
+   "lower": 72323.474,
+   "gap": 0.016341,
+   "proven": false,
+   "improved": false,
+   "nodes": 801,
+   "seconds": 10812,
+   "limit": 10800
+  }
+ }
+}
